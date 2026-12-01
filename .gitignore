@@ -21,6 +21,8 @@
 !skills/**
 !plugins/
 !plugins/**
+!scripts/
+!scripts/**
 
 # Secret, thông tin xác thực và dữ liệu máy cục bộ.
 .env
@@ -29,6 +31,10 @@
 service.json
 auth.json
 credentials*
+antigravity-accounts.json
+antigravity-accounts.json.*.tmp
+antigravity-signature-cache.json
+antigravity-logs/
 *.pem
 *.key
 *.p12

@@ -1,75 +1,155 @@
-# OpenCode Pentest Config — AI-Assisted Web CTF Solver
+# OpenCode WSL Config
 
-> Repo đồng bộ cấu hình OpenCode giữa các máy. Repo không chứa token, mật khẩu,
-> cache, log phiên làm việc, backup hoặc dependency đã cài.
+Portable OpenCode configuration for a new WSL machine. It includes agents,
+skills, plugins, MCP servers, provider definitions, and permission rules.
 
-## Cài trên máy mới
+No credential, account file, cache, log, backup, or installed dependency is
+committed.
 
-### 1. Yêu cầu
+## What this installs
 
-- OpenCode
+- `opencode.json`, `tui.json`, and `AGENTS.md`
+- Primary agents: `chat`, `config`, and `devops`
+- Skills and instructions included in this repository
+- Local plugins: quota, caveman, OpenSploit wrapper, and pentest instructions
+- MCP configuration for CodeGraph, optional CloakBrowser, Burp, and GitHub
+- Provider definitions for Vilao, Google/Antigravity, and optional KiroBot
+
+The configuration starts with model `vilao/chib/deepseek-v4.1-flash`. Change
+`model` in `opencode.json` after installation if that provider is unavailable.
+
+## Before you start
+
+Use Ubuntu or another Debian-based WSL distribution. Run these commands inside
+WSL, not PowerShell.
+
+Required:
+
+- WSL 2 with Ubuntu
 - Git
-- Node.js và npm
-- Bun cho plugin dùng Bun
-- `codegraph` nếu bật CodeGraph MCP
-- Burp Suite MCP tại `127.0.0.1:9876` nếu dùng Burp MCP
+- Node.js 22 or newer with npm
+- Bun
+- OpenCode
 
-### 2. Clone và sao lưu
+Optional integrations:
+
+- CodeGraph CLI for CodeGraph MCP
+- Burp Suite MCP listening on `http://127.0.0.1:9876/`
+- GitHub personal access token for GitHub MCP
+- Vilao, Google/Antigravity, or KiroBot account credentials
+
+## Install from a clean WSL machine
+
+### 1. Update WSL packages
 
 ```bash
-git clone git@github.com:ngngocatr/opencode-config.git ~/opencode-config
-mkdir -p ~/.config
-cp -a ~/.config/opencode ~/.config/opencode.backup-$(date +%Y%m%d-%H%M%S)
-mkdir -p ~/.config/opencode
+sudo apt update
+sudo apt install -y curl git ca-certificates build-essential
 ```
 
-Nếu máy mới chưa có `~/.config/opencode`, bỏ qua lệnh `cp -a`.
-
-### 3. Chép cấu hình
+### 2. Install Node.js 22 and Bun
 
 ```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+curl -fsSL https://bun.sh/install | bash
+source ~/.bashrc
+node --version
+npm --version
+bun --version
+```
+
+If your shell is Zsh, run `source ~/.zshrc` instead.
+
+### 3. Install OpenCode
+
+Follow current official OpenCode installation guide:
+
+```text
+https://opencode.ai/docs
+```
+
+Confirm command is available:
+
+```bash
+opencode --version
+```
+
+### 4. Clone this repository
+
+```bash
+git clone https://github.com/ngngocatr/opencode-config.git ~/opencode-config
 cd ~/opencode-config
-cp AGENTS.md opencode.json tui.json package.json package-lock.json bun.lock ~/.config/opencode/
-cp -a agents instructions skills plugins opencode-skills-sidebar ~/.config/opencode/
-cd ~/.config/opencode
-npm ci
-cd opencode-skills-sidebar
-bun install
-bun run build
 ```
 
-### 4. Cài repo phụ
-
-Các repo phụ không được nhúng vào repo cấu hình. Cài riêng để tránh Git repo lồng nhau và cache build.
+### 5. Install configuration
 
 ```bash
-cd ~/.config/opencode
-
-git clone https://github.com/silicon-works/opensploit-plugin.git
-cd opensploit-plugin
-bun install
-bun run build
-
-cd ~/.config/opencode/plugins
-git clone https://github.com/jus1-c/opencode-vilao-provider.git
-cd opencode-vilao-provider
-npm ci
-npm run build
+chmod +x scripts/install.sh
+./scripts/install.sh
 ```
 
-Source `opencode-skills-sidebar` được đồng bộ trong repo và build tại bước trước.
+Installer creates timestamped backup in `~/.config/opencode.backup-*` before
+replacing files. It copies managed configuration, installs root npm packages,
+builds sidebar plugin, and clones/builds required external plugins.
 
-### 5. Cấu hình secret
-
-Không commit `.env`. Tạo token trên máy mới rồi export qua shell hoặc secret manager:
+Preview changes without writing files:
 
 ```bash
-export GITHUB_PERSONAL_ACCESS_TOKEN='your-token'
+./scripts/install.sh --dry-run
 ```
 
-`opencode.json` chỉ tham chiếu `{env:GITHUB_PERSONAL_ACCESS_TOKEN}`.
+Skip external OpenSploit and Vilao plugins:
 
-### 6. Kiểm tra và khởi động
+```bash
+./scripts/install.sh --skip-external-plugins
+```
+
+Without external plugins, change default model and remove corresponding plugin
+entries from `~/.config/opencode/opencode.json` before starting OpenCode.
+
+## Configure access after install
+
+Never paste secrets into `opencode.json` or commit `.env`.
+
+### GitHub MCP
+
+Create fine-grained GitHub token with only needed repository permissions. Export
+it in current shell:
+
+```bash
+export GITHUB_PERSONAL_ACCESS_TOKEN='replace-with-your-token'
+```
+
+Persist environment variables securely using shell profile, password manager,
+or secret manager. Do not add real token to `.env.example`.
+
+### KiroBot providers
+
+Optional. Export only if you use those models:
+
+```bash
+export KIROBOT_CLAUDE_API_KEY='replace-with-your-key'
+export KIROBOT_GPT_API_KEY='replace-with-your-key'
+```
+
+### Google/Antigravity
+
+Run authentication flow supplied by `opencode-antigravity-auth`. Account state
+remains local in `~/.config/opencode/` and is ignored by Git.
+
+### Burp and CloakBrowser
+
+Burp MCP is enabled by default. Disable it if Burp is not running:
+
+```json
+"burp": { "enabled": false }
+```
+
+CloakBrowser is disabled by default. Enable only after installing its runtime
+and reviewing browser automation permissions.
+
+## Verify installation
 
 ```bash
 cd ~/.config/opencode
@@ -77,182 +157,60 @@ opencode debug config
 opencode
 ```
 
-Thoát và khởi động lại OpenCode sau mọi thay đổi cấu hình.
+Expected: config loads without validation error. Agents, skills, and enabled MCP
+servers appear after OpenCode starts. Quit and restart OpenCode after every
+configuration change because configuration is loaded at startup.
 
-## Nội dung được đồng bộ
-
-- `opencode.json`, `tui.json`, `AGENTS.md`
-- `agents/`, `instructions/`, `skills/`, `plugins/`, `opencode-skills-sidebar/`
-- `package.json` và lockfile để cài dependency đúng phiên bản
-- `.env.example` chỉ liệt kê tên biến môi trường
-
-## Nội dung bị loại
-
-- Token, mật khẩu, `service.json`, `.env`, credential và private key
-- `node_modules`, cache, log, JSONL, backup và trạng thái phiên
-- Repo Git lồng nhau; README ghi nguồn và cách cài riêng
-
-Trước khi push, luôn kiểm tra `git diff --cached` và chạy secret scanner.
-`.secretlintignore` chỉ loại ví dụ Basic Auth giả đã được kiểm tra thủ công.
-
-> A custom [OpenCode](https://opencode.ai/) configuration that turns an AI coding agent into a structured **Web CTF solving assistant** — with a 4-phase methodology, a modular skill library organized by vulnerability class, and MCP integration with Burp Suite, browser automation, and code analysis tools.
-
-![Status](https://img.shields.io/badge/status-in%20progress-blue)
-![Platform](https://img.shields.io/badge/platform-OpenCode-black)
-![Focus](https://img.shields.io/badge/focus-AI%20%2B%20offensive%20security-red)
-![License](https://img.shields.io/badge/license-MIT-green)
-
----
-
-## 📖 About
-
-This repository contains my personal OpenCode configuration for **AI-assisted web CTF solving**. Rather than treating an AI agent as a generic chatbot, I've structured it as a **methodical pentester**: it must recon first, form hypotheses, exploit, and verify.
-
-The configuration has three layers:
-
-1. **Agent behavior** — defined in `AGENTS.md`, which encodes role, rules, workflow, and tool routing.
-2. **Skill library** — modular, per-vulnerability-class instructions in `skills/`, loaded on demand.
-3. **Tooling & infrastructure** — MCP servers, plugins, and model provider config in `opencode.json`.
-
-**Goal:** automate the repetitive parts of CTF solving (recon, enumeration, payload iteration) while keeping **manual verification in the loop** — the agent proposes, I confirm.
-
----
-
-## 🏗️ Architecture
-
-```text
-opencode-pentest-config/
-├── AGENTS.md                    # Agent role, rules, 4-phase workflow, tool routing
-├── opencode.json                # MCP servers, plugins, model provider
-├── skills/                      # Modular skill library by vulnerability class
-│   ├── 1_injection/             # SQLi, NoSQLi, SSTI, CMDi, JNDI, prototype pollution, LLM prompt injection
-│   ├── 2_clientside/            # XSS, CSRF, clickjacking
-│   ├── 3_serverside/            # SSRF, path traversal, file upload
-│   ├── 4_auth/                  # JWT, session, weak credentials
-│   ├── 5_logic/                 # Race conditions, business logic
-│   ├── 6_meta/                  # Routing, context management
-│   └── ctf-skills/              # Aggregated CTF skill set
-├── plugins/                     # Custom plugins (opensploit wrapper, caveman, quota)
-├── tui.json                     # Terminal UI configuration
-└── package.json                 # Dependencies
-```
-
----
-
-## 🎯 The 4-Phase Workflow
-
-Encoded in `AGENTS.md`, every challenge is approached in four mandatory phases:
-
-| Phase | What happens | Output |
-|---|---|---|
-| **1. Reconnaissance** | Enumerate endpoints, parameters, headers, tech stack | `notes.md` per challenge |
-| **2. Vulnerability Analysis** | Match observations against known vulnerability classes; form a hypothesis | Candidate vuln class + reasoning |
-| **3. Exploitation** | Craft payloads, iterate with Burp/curl/browser | `payloads.md` with tested payloads |
-| **4. Flag Capture & Verification** | Confirm the flag, re-verify the exploit path | Final write-up entry |
-
-The agent is explicitly instructed **not to skip recon** and **not to jump to payloads before forming a hypothesis** — the same discipline that distinguishes a pentester from a script kiddie.
-
----
-
-## 🧰 Tooling & Integrations
-
-### MCP servers (in `opencode.json`)
-
-| MCP | Purpose |
-|---|---|
-| **Burp Suite MCP** (`127.0.0.1:9876`) | Interact with Burp's proxy, repeater, and scanner programmatically |
-| **CloakBrowser** | Browser automation for client-side and DOM-based challenges |
-| **CodeGraph** | Static analysis of source code when the challenge provides it |
-
-### Plugins
-
-- **`opensploit`** — offensive-security agent wrapper
-- **`quota`** — rate-limit / token-budget management
-- **`caveman`** — token-saving output mode (see below)
-
-### Token efficiency: "caveman" mode
-
-To keep long CTF sessions within token budget, the config uses a **caveman output mode** — the agent compresses its reasoning, filters tool output with `grep`/`head`/`jq` before reading, and avoids pasting raw dumps. Logs are written to `.caveman-mode-log.jsonl` for review.
-
----
-
-## 📚 Skill Library
-
-Skills are organized by vulnerability class and loaded on demand — the agent only pulls in what's relevant to the current hypothesis.
-
-| Group | Skills included |
-|---|---|
-| **Injection** | SQL injection, NoSQL injection, SSTI, OS command injection, JNDI injection, prototype pollution, **LLM prompt injection** |
-| **Client-side** | XSS (reflected / stored / DOM), CSRF, clickjacking |
-| **Server-side** | SSRF, path traversal, file upload |
-| **Authentication** | JWT flaws, session management, weak credentials |
-| **Business logic** | Race conditions, logic flaws |
-| **Meta** | Routing, context management, self-correction |
-
-The inclusion of **LLM prompt injection** reflects awareness of the OWASP Top 10 for LLM Applications — a category that's increasingly relevant in modern bug bounty programs.
-
----
-
-## 🚀 Setup
-
-### Requirements
-
-- [OpenCode](https://opencode.ai/) installed (`npm install -g opencode-ai`)
-- **Burp Suite** running with the MCP server enabled on `127.0.0.1:9876`
-- A model provider API key (configured in `opencode.json`)
-
-### Installation
-
-Follow **Cài trên máy mới** at the start of this README. Keep provider and MCP
-secrets in environment variables, never in `opencode.json`.
-
-### Usage
+## Update configuration
 
 ```bash
-# Start Burp Suite with MCP server on port 9876 first
-opencode
+cd ~/opencode-config
+git pull --ff-only
+./scripts/install.sh
 ```
 
-Then describe the challenge to the agent (target URL, credentials, objective). The agent will follow the 4-phase workflow and log its work in `~/ctf-repo/<challenge-name>/`.
+Read `git log --oneline -10` and `git diff HEAD@{1}..HEAD` before applying an
+update. Installer creates new backup every run.
 
----
+## Roll back
 
-## 📊 Results
+List backups:
 
-> *(This section will grow as I use the configuration on real challenges.)*
+```bash
+ls -d ~/.config/opencode.backup-*
+```
 
-Challenges solved with this configuration will be listed here, with links to write-ups where available:
+Restore one backup after closing OpenCode:
 
-| Challenge | Platform | Category | Time | Notes |
-|---|---|---|---|---|
-| *(coming soon)* | | | | |
+```bash
+mv ~/.config/opencode ~/.config/opencode.failed-$(date +%Y%m%d-%H%M%S)
+mv ~/.config/opencode.backup-YYYYMMDD-HHMMSS ~/.config/opencode
+```
 
-The intent is to **measure whether the agent actually speeds up solving** — not to claim it does. Comparative notes (agent-assisted vs. manual) will be recorded here.
+Replace `YYYYMMDD-HHMMSS` with actual backup suffix.
 
----
+## Repository layout
 
-## 🔍 Design Decisions
+```text
+.
+├── AGENTS.md
+├── agents/
+├── instructions/
+├── opencode.json
+├── plugins/
+├── skills/
+├── opencode-skills-sidebar/
+├── scripts/install.sh
+└── tui.json
+```
 
-**Why a structured workflow instead of a free-form agent?**
-Free-form AI agents tend to jump to payloads. Encoding a 4-phase workflow forces the agent to match my own pentest discipline — and makes its output auditable, since every phase leaves a trace in `notes.md` and `payloads.md`.
+## Security notes
 
-**Why a skill library instead of one giant prompt?**
-Loading only the relevant skill keeps context focused and reduces token waste. It also makes each skill independently editable — improving SQLi doesn't risk breaking the XSS skill.
+- Review `opencode.json`, agent prompts, permissions, and plugin source before use.
+- Do not enable integrations you do not use.
+- MCP services can execute privileged actions through their own capabilities.
+- Use security-testing skills only against systems you own or have written permission to test.
 
-**Why MCP over shell-out tools?**
-MCP gives the agent **structured access** to Burp and the browser instead of fragile parsing of terminal output. When MCP isn't available, the agent falls back to `curl`/`bash` — but MCP is preferred.
+## License
 
-**Why keep manual verification in the loop?**
-An AI agent can hallucinate a flag or misread a response. Every exploit path it proposes gets manually confirmed before being recorded as solved. The agent is a **force multiplier**, not an oracle.
-
----
-
-## ⚖️ Disclaimer
-
-This configuration is intended for **CTF competitions, personal lab environments, and systems you have explicit written permission to test**. Using an automated offensive agent against unauthorized targets is illegal and unethical. The author assumes no liability for misuse. Always verify the agent's actions before executing them, especially destructive ones.
-
----
-
-## 📄 License
-
-Released under the [MIT License](./LICENSE).
+Released under [MIT License](./LICENSE).
